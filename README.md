@@ -22,7 +22,14 @@ curl http://localhost:8080/pagos/error
 docker compose logs collector | tail
 ```
 
-Estado actual: el collector recibe OTLP y lo imprime en su salida. El envio a ClickHouse se agrega en el siguiente paso.
+El collector recibe OTLP y exporta trazas, metricas y logs a ClickHouse (base `otel`). El exportador crea las tablas al arrancar y aplica una retencion de 72 horas. Para comprobarlo:
+
+```bash
+docker compose exec clickhouse clickhouse-client --user otel --password "$CLICKHOUSE_PASSWORD" \
+  --query "SELECT count() FROM otel.otel_traces"
+```
+
+Las tablas son `otel_traces`, `otel_logs` y varias `otel_metrics_*` (gauge, sum, histogram). Las consultas de ejemplo llegan en el siguiente paso.
 
 ## Costos
 

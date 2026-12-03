@@ -1,5 +1,5 @@
-# Configuracion minima: recibe OTLP y lo muestra en la salida del contenedor.
-# El envio a ClickHouse se agrega en el siguiente paso.
+# Recibe OTLP (gRPC y HTTP) y exporta trazas, metricas y logs a ClickHouse.
+# El exportador crea las tablas en la base `otel` al arrancar (create_schema).
 receivers:
   otlp:
     protocols:
@@ -9,9 +9,28 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
-  batch: {}
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 400
+    spike_limit_mib: 100
+  batch:
+    timeout: 5s
+    send_batch_size: 5000
 
 exporters:
+  clickhouse:
+    endpoint: tcp://clickhouse:9000
+    database: otel
+    username: ${env:CLICKHOUSE_USER}
+    password: ${env:CLICKHOUSE_PASSWORD}
+    create_schema: true
+    ttl: 72h
+    timeout: 10s
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 300s
   debug:
     verbosity: basic
 
@@ -19,13 +38,13 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [batch]
-      exporters: [debug]
+      processors: [memory_limiter, batch]
+      exporters: [clickhouse, debug]
     metrics:
       receivers: [otlp]
-      processors: [batch]
-      exporters: [debug]
+      processors: [memory_limiter, batch]
+      exporters: [clickhouse]
     logs:
       receivers: [otlp]
-      processors: [batch]
-      exporters: [debug]
+      processors: [memory_limiter, batch]
+      exporters: [clickhouse]
