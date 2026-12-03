@@ -31,6 +31,12 @@ docker compose exec clickhouse clickhouse-client --user otel --password "$CLICKH
 
 Las tablas son `otel_traces`, `otel_logs` y varias `otel_metrics_*` (gauge, sum, histogram). Las consultas de ejemplo llegan en el siguiente paso.
 
+## Dashboard en Grafana
+
+El Compose levanta Grafana en `http://localhost:3000` (usuario `admin`, clave en `GRAFANA_PASSWORD` de `.env`). El datasource de ClickHouse y el dashboard "Resumen de servicios" se cargan solos desde `grafana/provisioning/` y `grafana/dashboards/`, sin configurar nada a mano.
+
+El dashboard tiene cuatro paneles construidos con las mismas consultas de `consultas/`: latencia p95 por servicio, solicitudes por minuto, porcentaje de errores y una tabla de errores recientes. El plugin `grafana-clickhouse-datasource` se instala al arrancar el contenedor, por lo que la primera vez necesita salida a internet.
+
 ## Costos
 
 Todo corre en local, sin recursos en la nube.
