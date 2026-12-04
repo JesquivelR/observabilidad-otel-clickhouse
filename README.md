@@ -5,8 +5,28 @@ Laboratorio para recolectar trazas, metricas y logs con el OpenTelemetry Collect
 ## Arquitectura
 
 ```
-app (Flask instrumentada) --OTLP--> collector --> ClickHouse
+                    OTLP (HTTP :4318 / gRPC :4317)
+app (Flask) -----------------------------------> collector --> ClickHouse (base otel) <-- Grafana
+api-pagos-demo      trazas, metricas y logs       memory_limiter    otel_traces            dashboard
+                                                  batch             otel_logs              "Resumen de servicios"
+                                                                    otel_metrics_*
 ```
+
+| Componente | Imagen | Funcion |
+|------------|--------|---------|
+| `app` | construida desde `app/` | API Flask con auto-instrumentacion de OpenTelemetry; emite trazas, metricas y logs por OTLP. |
+| `collector` | `otel/opentelemetry-collector-contrib` | Recibe OTLP, limita memoria, agrupa en lotes y exporta a ClickHouse. |
+| `clickhouse` | `clickhouse/clickhouse-server` | Almacena las tres senales en tablas columnares con retencion de 72 horas. |
+| `grafana` | `grafana/grafana` | Muestra el dashboard provisionado desde archivos. |
+
+Flujo: la aplicacion nunca habla con ClickHouse; solo conoce el collector. Cambiar de destino (otro almacenamiento, otro backend) implica editar `collector/config.yaml` sin tocar la aplicacion. Las consultas de `consultas/` y los paneles de Grafana leen las mismas tablas.
+
+Estructura del repositorio:
+
+- `app/`: API de ejemplo instrumentada.
+- `collector/config.yaml`: receptores, procesadores y exportador.
+- `consultas/`: consultas SQL de ejemplo y script para ejecutarlas.
+- `grafana/`: datasource y dashboard como codigo.
 
 ## Requisitos
 
@@ -29,7 +49,7 @@ docker compose exec clickhouse clickhouse-client --user otel --password "$CLICKH
   --query "SELECT count() FROM otel.otel_traces"
 ```
 
-Las tablas son `otel_traces`, `otel_logs` y varias `otel_metrics_*` (gauge, sum, histogram). Las consultas de ejemplo llegan en el siguiente paso.
+Las tablas son `otel_traces`, `otel_logs` y varias `otel_metrics_*` (gauge, sum, histogram). Las consultas de ejemplo estan en `consultas/`.
 
 ## Dashboard en Grafana
 
