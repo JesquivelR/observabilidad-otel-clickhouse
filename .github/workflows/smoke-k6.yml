@@ -1,0 +1,61 @@
+name: smoke-k6
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Crear .env de prueba
+        run: |
+          cat > .env <<'ENV'
+          CLICKHOUSE_USER=otel
+          CLICKHOUSE_PASSWORD=clave-solo-para-ci
+          GRAFANA_PASSWORD=clave-solo-para-ci
+          ENV
+
+      - name: Levantar la pila (sin Grafana)
+        run: docker compose up -d --build clickhouse collector app
+
+      - name: Esperar a que la API responda
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/salud > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "La API no respondio a tiempo" >&2
+          docker compose logs
+          exit 1
+
+      - name: Ejecutar k6 en modo smoke
+        run: |
+          docker run --rm -i --network host \
+            -e URL_BASE=http://localhost:8080 \
+            grafana/k6:0.55.0 run - < carga/smoke.js
+
+      - name: Comprobar que llegaron trazas a ClickHouse
+        run: |
+          sleep 10
+          docker compose exec -T clickhouse clickhouse-client \
+            --user otel --password clave-solo-para-ci \
+            --query "SELECT count() FROM otel.otel_traces" | tee conteo.txt
+          test "$(cat conteo.txt)" -gt 0
+
+      - name: Logs si falla
+        if: failure()
+        run: docker compose logs --tail=100
+
+      - name: Apagar la pila
+        if: always()
+        run: docker compose down -v

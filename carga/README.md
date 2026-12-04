@@ -26,3 +26,15 @@ docker run --rm -i --network host -e URL_BASE=http://localhost:8080 \
 
 Mientras corre, el dashboard de Grafana muestra el aumento de solicitudes y la
 latencia p95 en tiempo casi real.
+
+## Prueba de humo en CI
+
+`smoke.js` usa 2 usuarios durante 20 segundos y los mismos umbrales de errores.
+El workflow `.github/workflows/smoke-k6.yml` levanta Compose (sin Grafana), corre
+k6 con Docker y comprueba que `otel.otel_traces` tenga filas. Para repetirlo en
+local:
+
+```bash
+docker run --rm -i --network host -e URL_BASE=http://localhost:8080 \
+  grafana/k6:0.55.0 run - < carga/smoke.js
+```
