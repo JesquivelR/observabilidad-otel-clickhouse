@@ -1,0 +1,142 @@
+{
+  "uid": "otel-resumen",
+  "title": "Resumen de servicios",
+  "tags": [
+    "opentelemetry",
+    "clickhouse"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Latencia p95 por servicio (ms)",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-otel"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "rawSql": "SELECT toStartOfMinute(Timestamp) AS time, ServiceName AS servicio, round(quantile(0.95)(Duration) / 1e6, 2) AS p95_ms FROM otel.otel_traces WHERE SpanKind = 'Server' AND $__timeFilter(Timestamp) GROUP BY time, servicio ORDER BY time",
+          "queryType": "timeseries"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Solicitudes por minuto",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-otel"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "rawSql": "SELECT toStartOfMinute(Timestamp) AS time, ServiceName AS servicio, count() AS solicitudes FROM otel.otel_traces WHERE SpanKind = 'Server' AND $__timeFilter(Timestamp) GROUP BY time, servicio ORDER BY time",
+          "queryType": "timeseries"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Porcentaje de errores por servicio",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 9
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-otel"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "rawSql": "SELECT toStartOfMinute(Timestamp) AS time, ServiceName AS servicio, round(100 * countIf(StatusCode = 'Error' OR SpanAttributes['http.status_code'] LIKE '5%') / count(), 2) AS porcentaje_error FROM otel.otel_traces WHERE SpanKind = 'Server' AND $__timeFilter(Timestamp) GROUP BY time, servicio ORDER BY time",
+          "queryType": "timeseries"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Errores recientes",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 9
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-otel"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "rawSql": "SELECT Timestamp, ServiceName AS servicio, SpanName AS operacion, TraceId, StatusMessage AS mensaje FROM otel.otel_traces WHERE StatusCode = 'Error' AND $__timeFilter(Timestamp) ORDER BY Timestamp DESC LIMIT 20",
+          "queryType": "sql"
+        }
+      ]
+    }
+  ]
+}
