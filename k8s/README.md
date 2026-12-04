@@ -21,8 +21,8 @@ kubectl -n observabilidad create secret generic clickhouse-credenciales \
   --from-literal=usuario=otel \
   --from-literal=password="$(openssl rand -hex 16)"
 
-kubectl apply -f k8s/clickhouse.yaml
-kubectl apply -f k8s/collector.yaml
+# El ConfigMap del Collector se genera desde collector/config.yaml
+kubectl kustomize --load-restrictor=LoadRestrictionsNone k8s | kubectl apply -f -
 kubectl -n observabilidad get pods
 ```
 
@@ -34,6 +34,7 @@ kubectl -n observabilidad port-forward svc/otel-collector 4318:4318
 
 ## Notas
 
-- El Collector exporta a `clickhouse-otel:9000`, el servicio que crea el operador para la instalacion `otel`.
+- La configuracion del Collector es la misma que en Compose: Kustomize la convierte en el ConfigMap `otel-collector-config`. El host `clickhouse` resuelve, por un servicio `ExternalName`, a `clickhouse-otel`, el servicio que crea el operador para la instalacion `otel`.
+- Si cambias `collector/config.yaml`, vuelve a ejecutar el `kubectl kustomize ... | kubectl apply` y reinicia con `kubectl -n observabilidad rollout restart deploy/otel-collector`: el ConfigMap se actualiza pero el Collector no recarga solo.
 - `otel/networks/ip: "::/0"` permite conexiones desde cualquier pod del cluster; en un entorno real se limita a la red de pods.
 - Los manifiestos se escribieron sin poder ejecutarlos en kind; conviene revisar la salida de `kubectl get chi -n observabilidad` en la primera prueba.
