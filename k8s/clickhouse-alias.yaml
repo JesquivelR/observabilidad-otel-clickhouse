@@ -1,0 +1,10 @@
+# collector/config.yaml apunta a `clickhouse:9000`, el nombre del servicio en Compose.
+# En el cluster el operador crea `clickhouse-otel`; este alias evita editar la configuracion.
+apiVersion: v1
+kind: Service
+metadata:
+  name: clickhouse
+  namespace: observabilidad
+spec:
+  type: ExternalName
+  externalName: clickhouse-otel.observabilidad.svc.cluster.local

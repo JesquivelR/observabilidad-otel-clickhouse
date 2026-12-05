@@ -1,0 +1,17 @@
+# Genera el ConfigMap del Collector desde el mismo archivo que usa Docker Compose.
+# El archivo esta fuera de esta carpeta, asi que se renderiza con:
+#   kubectl kustomize --load-restrictor=LoadRestrictionsNone k8s
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: observabilidad
+resources:
+  - namespace.yaml
+  - clickhouse.yaml
+  - clickhouse-alias.yaml
+  - collector.yaml
+configMapGenerator:
+  - name: otel-collector-config
+    files:
+      - config.yaml=../collector/config.yaml
+generatorOptions:
+  disableNameSuffixHash: true

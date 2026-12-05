@@ -1,0 +1,43 @@
+# ClickHouse gestionado por el operador de Altinity.
+# El operador crea el servicio `clickhouse-otel` en el puerto 9000 (nativo) y 8123 (HTTP).
+# La clave se lee del Secret `clickhouse-credenciales`; no se escribe en el manifiesto.
+apiVersion: clickhouse.altinity.com/v1
+kind: ClickHouseInstallation
+metadata:
+  name: otel
+  namespace: observabilidad
+spec:
+  configuration:
+    users:
+      otel/k8s_secret_password: observabilidad/clickhouse-credenciales/password
+      otel/networks/ip: "::/0"
+      otel/access_management: 1
+    clusters:
+      - name: unico
+        layout:
+          shardsCount: 1
+          replicasCount: 1
+  defaults:
+    templates:
+      podTemplate: clickhouse
+      dataVolumeClaimTemplate: datos
+  templates:
+    podTemplates:
+      - name: clickhouse
+        spec:
+          containers:
+            - name: clickhouse
+              image: clickhouse/clickhouse-server:24.8-alpine
+              resources:
+                requests:
+                  cpu: 250m
+                  memory: 512Mi
+                limits:
+                  memory: 1Gi
+    volumeClaimTemplates:
+      - name: datos
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 5Gi
